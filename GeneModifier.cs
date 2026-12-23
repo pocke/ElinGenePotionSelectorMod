@@ -17,13 +17,25 @@ public class GeneModifier
   }
 
   Chara chara;
+  Chara model;
   DNA.Type type;
   List<Mod> mods = new List<Mod>();
 
   public GeneModifier(Chara chara, DNA.Type type)
   {
     this.chara = chara;
+    this.model = GeneModel(chara);
     this.type = type;
+  }
+
+  // https://github.com/Elin-Modding-Resources/Elin-Decompiled/blob/5c3fa636390a702e90851829f74757bdf7642ebc/Elin/Chara.cs#L8810-L8813
+  static Chara GeneModel(Chara chara)
+  {
+    if ((chara.HasElement(FEAT.featGoddess) || chara.HasElement(FEAT.featGod)) && chara.Evalue(ENC.innocence) >= 0)
+    {
+      return EClass.sources.charas.map["caladrius"].model.Chara;
+    }
+    return chara;
   }
 
   public void AddMod(Mod mod)
@@ -54,7 +66,7 @@ public class GeneModifier
     }
 
     int geneSlot = mods.Any() ? mods.Max(m => m.Feat?.source?.geneSlot ?? 1) : 1;
-    var ret = chara.elements.ListGeneFeats().Where(e => !mods.Any(m => m.Feat?.id == e.id));
+    var ret = model.elements.ListGeneFeats().Where(e => !mods.Any(m => m.Feat?.id == e.id));
     if (geneSlot > 1)
     {
       ret = ret.Where(e => e.source.geneSlot <= 1);
@@ -69,9 +81,9 @@ public class GeneModifier
       return new List<ActList.Item>();
     }
 
-    return chara.ability.list.items
-      // https://github.com/Elin-Modding-Resources/Elin-Decompiled/blob/6413215f4c59899e80dc892f79cb80e5acdc617c/Elin/DNA.cs#L349
-      .Where(a => a.act.source.category == "ability" && a.act.source.geneSlot >= 0)
+    return model.ability.list.items
+      // https://github.com/Elin-Modding-Resources/Elin-Decompiled/blob/5c3fa636390a702e90851829f74757bdf7642ebc/Elin/DNA.cs#L416
+      .Where(a => a.act.source.category == "ability" && a.act.source.geneSlot >= 0 && a.act.source.aliasRef != "eleCat")
       .Where(a => !mods.Any(m => m.Ability?.act?.id == a.act.id)).ToList();
   }
 
@@ -86,23 +98,24 @@ public class GeneModifier
     {
       return new List<BodySlot>();
     }
-    // https://github.com/Elin-Modding-Resources/Elin-Decompiled/blob/7517ec09aaec867bffa504b0064b37675851a609/Elin/DNA.cs#L357
-    return chara.body.slots.Where(s => s.elementId != 40 && s.elementId != 44).ToList();
+    // https://github.com/Elin-Modding-Resources/Elin-Decompiled/blob/5c3fa636390a702e90851829f74757bdf7642ebc/Elin/DNA.cs#L436
+    return model.body.slots.Where(s => s.elementId != SLOT.tool && s.elementId != SLOT.toolbelt && s.elementId != SLOT.relic).ToList();
   }
 
   public List<Element> skillCandidates()
   {
     // https://github.com/Elin-Modding-Resources/Elin-Decompiled/blob/dc99f554451266f493eec814d9f0f9aa55cdf170/Elin/DNA.cs#L298
     // https://github.com/Elin-Modding-Resources/Elin-Decompiled/blob/dc99f554451266f493eec814d9f0f9aa55cdf170/Elin/DNA.cs#L419
-    var skills = chara.elements.ListBestSkills();
-    return skills.Take(6).ToList();
+    // rndHalf(ValueWithoutLink / 2) is never positive when ValueWithoutLink < 0, and AddVal rejects negative values
+    // https://github.com/Elin-Modding-Resources/Elin-Decompiled/blob/5c3fa636390a702e90851829f74757bdf7642ebc/Elin/DNA.cs#L513
+    return model.elements.ListBestSkills().Take(6).Where(e => e.ValueWithoutLink >= 0).ToList();
   }
 
   public List<Element> attributeCandidates()
   {
     // https://github.com/Elin-Modding-Resources/Elin-Decompiled/blob/dc99f554451266f493eec814d9f0f9aa55cdf170/Elin/DNA.cs#L297
     // https://github.com/Elin-Modding-Resources/Elin-Decompiled/blob/dc99f554451266f493eec814d9f0f9aa55cdf170/Elin/DNA.cs#L359
-    return chara.elements.ListBestAttributes().Take(3).ToList();
+    return model.elements.ListBestAttributes().Take(3).Where(e => e.ValueWithoutLink >= 0).ToList();
   }
 
   public int maxMods()
